@@ -1,3 +1,4 @@
+import { selectVoice } from './voices.js';
 import { text } from './protocol.js';
 const timeout = 12000;
 async function checked(response, name) {
@@ -24,15 +25,28 @@ function decodeEntities(value) {
     return {amp:'&', lt:'<', gt:'>', quot:'\"', apos:"'"}[entity.toLowerCase()];
   });
 }
-export async function synthesize(sourceText, target) {
+let voiceCache;
+let voiceCacheUntil = 0;
+export async function availableVoices() {
   const key = process.env.AZURE_SPEECH_KEY;
   const region = process.env.AZURE_SPEECH_REGION;
   if (!key || !region) throw new Error('Voice provider is not configured');
-  const voices = { bn: 'bn-BD-NabanitaNeural', en: 'en-US-JennyNeural', ms: 'ms-MY-YasminNeural' };
-  const voice = voices[target];
-  if (!voice) throw new Error(`No configured voice for ${target}`);
+  if (voiceCache && Date.now() < voiceCacheUntil) return voiceCache;
+  const response = await checked(await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/voices/list`, {
+    headers: { 'Ocp-Apim-Subscription-Key': key }, signal: AbortSignal.timeout(timeout)
+  }), 'Voice list');
+  const voices = await response.json();
+  if (!Array.isArray(voices)) throw new Error('Voice provider returned an invalid list');
+  voiceCache = voices; voiceCacheUntil = Date.now() + 3600000;
+  return voices;
+}
+export async function synthesize(sourceText, target, preferredVoice) {
+  const key = process.env.AZURE_SPEECH_KEY;
+  const region = process.env.AZURE_SPEECH_REGION;
+  if (!key || !region) throw new Error('Voice provider is not configured');
+  const voice = selectVoice(await availableVoices(), target, preferredVoice);
   const escaped = text(sourceText).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&apos;');
-  const ssml = `<speak version="1.0" xml:lang="${target}"><voice name="${voice}">${escaped}</voice></speak>`;
+  const ssml = `<speak version="1.0" xml:lang="${voice.Locale}"><voice name="${voice.ShortName}">${escaped}</voice></speak>`;
   const response = await checked(await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
     method: 'POST', headers: { 'Ocp-Apim-Subscription-Key': key, 'Content-Type': 'application/ssml+xml', 'X-Microsoft-OutputFormat': 'audio-16khz-32kbitrate-mono-mp3' },
     body: ssml, signal: AbortSignal.timeout(timeout)

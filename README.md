@@ -4,7 +4,7 @@ Every Voice. Every Language. · প্রতিটি কণ্ঠ, প্রত
 
 ## Current implementation
 
-This repository currently contains a **credential-dependent vertical slice**, not a production-ready mobile product. The public browser client currently provides real live captions through supported browsers. The earlier direct gateway client remains in `apps/web/gateway-client.js` for development, but it is not enabled on the hosted site because no secure gateway has been deployed. That client captures microphone audio, downsamples to 16 kHz PCM, and streams it to the Node WebSocket gateway. The gateway sends audio to Deepgram streaming recognition, forwards partial/final transcripts, translates final phrases with Google Cloud Translation, and synthesizes Bengali, English or Malay audio with Azure Speech. Subtitles arrive before audio synthesis finishes. No hardcoded translation is used.
+This repository currently contains a **credential-dependent vertical slice**, not a production-ready mobile product. The public browser client currently provides real live captions through supported browsers. The earlier direct gateway client remains in `apps/web/gateway-client.js` for development, but it is not enabled on the hosted site because no secure gateway has been deployed. That client captures microphone audio, downsamples to 16 kHz PCM, and streams it to the Node WebSocket gateway. The gateway sends audio to Deepgram streaming recognition, forwards partial/final transcripts, translates final phrases with Google Cloud Translation, and selects an available Azure voice for the chosen target language and synthesizes audio. Subtitles arrive before audio synthesis finishes. No hardcoded translation is used.
 
 ## Run locally
 
@@ -30,7 +30,7 @@ Run `npm test`. Provider integration and actual latency require credentials and 
 - Speech synthesis uses one Azure REST request per phrase, not streamed synthesis; it may miss the 1–2 second audio target.
 - Browser playback is queued, but microphone echo during speaker playback is mitigated only by browser echo cancellation. Headphones are recommended.
 - The development token is static. There is no Laravel backend, admin dashboard, database, billing, offline model, or session recovery yet.
-- Auto language detection uses Deepgram multilingual recognition and Google translation's detected source language on final phrases. Provider language availability and voice quality require device testing.
+- Auto language detection uses Deepgram multilingual recognition and Google translation's detected source language on final phrases. Provider language availability and voice quality require device testing. Azure voices are now chosen from its live voice list; an unsupported target returns an explicit error.
 - Partial transcript updates are not yet translated. Segment revisions and exact subtitle timing need further work.
 
 See [architecture](docs/architecture.md) and [roadmap](docs/roadmap.md).

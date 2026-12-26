@@ -22,7 +22,7 @@ The gateway owns all provider secrets. It serializes final translation and synth
 |---|---|---|---|
 | Streaming multilingual recognition | Deepgram Nova-3 multilingual | Azure Speech | Deepgram documents one streaming connection for multilingual transcription; measure Bengali and Malay accuracy before locking this choice. |
 | Text translation | Google Cloud Translation | Azure Translator | Simple phrase API and broad language support. Phrase context and terminology need evaluation. |
-| Neural voice | Azure Speech | Google Cloud TTS | Configurable neural Bengali, Malay and English voices. Current REST implementation is phrase-based; use an SDK/streaming path to lower first-audio delay. |
+| Neural voice | Azure Speech | Google Cloud TTS | Available voices are queried at runtime for the target language. Current REST implementation is phrase-based; use an SDK/streaming path to lower first-audio delay. |
 
 Provider capabilities must be checked per language and voice. The 50-language goal is a planned registry, not a present capability claim.
 
