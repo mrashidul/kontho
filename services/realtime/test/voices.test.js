@@ -1,16 +1,22 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { selectVoice } from '../src/voices.js';
+import { sourceLocales } from '../src/google.js';
 const voices = [
-  { Locale: 'bn-BD', ShortName: 'bn-BD-Standard', VoiceType: 'Standard' },
-  { Locale: 'bn-BD', ShortName: 'bn-BD-NabanitaNeural', VoiceType: 'Neural' },
-  { Locale: 'ms-MY', ShortName: 'ms-MY-YasminNeural', VoiceType: 'Neural' }
+  { languageCodes: ['bn-BD'], name: 'bn-BD-Standard-A' },
+  { languageCodes: ['bn-BD'], name: 'bn-BD-Neural2-A' },
+  { languageCodes: ['ms-MY'], name: 'ms-MY-Wavenet-A' }
 ];
-test('chooses a neural voice for the target language', () => {
-  assert.equal(selectVoice(voices, 'bn').ShortName, 'bn-BD-NabanitaNeural');
-  assert.equal(selectVoice(voices, 'ms').ShortName, 'ms-MY-YasminNeural');
+test('selects a voice for the requested target language', () => {
+  assert.equal(selectVoice(voices, 'bn').name, 'bn-BD-Neural2-A');
+  assert.equal(selectVoice(voices, 'ms').name, 'ms-MY-Wavenet-A');
 });
 test('rejects unsupported and mismatched voices', () => {
   assert.throws(() => selectVoice(voices, 'de'), /No available voice/);
-  assert.throws(() => selectVoice(voices, 'bn', 'ms-MY-YasminNeural'), /unavailable/);
+  assert.throws(() => selectVoice(voices, 'bn', 'ms-MY-Wavenet-A'), /unavailable/);
+});
+test('uses a bounded speech-language candidate list', () => {
+  assert.deepEqual(sourceLocales('auto', 'en-US,ms-MY,bn-BD'), ['en-US','ms-MY','bn-BD']);
+  assert.deepEqual(sourceLocales('bn'), ['bn-BD']);
+  assert.throws(() => sourceLocales('auto', 'en,ms,bn,hi'), /1–3/);
 });

@@ -2,39 +2,28 @@
 
 Every Voice. Every Language. · প্রতিটি কণ্ঠ, প্রতিটি ভাষা।
 
-## Current implementation
+## Current status
 
-This repository currently contains a **credential-dependent vertical slice**, not a production-ready mobile product. The public browser client currently provides real live captions through supported browsers. The earlier direct gateway client remains in `apps/web/gateway-client.js` for development, but it is not enabled on the hosted site because no secure gateway has been deployed. That client captures microphone audio, downsamples to 16 kHz PCM, and streams it to the Node WebSocket gateway. The gateway sends audio to Deepgram streaming recognition, forwards partial/final transcripts, translates final phrases with Google Cloud Translation, and selects an available Azure voice for the chosen target language and synthesizes audio. Subtitles arrive before audio synthesis finishes. No hardcoded translation is used.
+The public [Kontho Live](https://kontho-live.chiccheetah512.chatgpt.site) site offers browser live captions where that browser's speech service works. **Translated subtitles and translated audio are not live yet.** The Google Cloud gateway is implemented in this repository but needs a Google Cloud project, enabled APIs, credentials, and a hosted server. No credentials are bundled into the web app or APK.
 
-## Run locally
+The gateway uses Google Cloud Speech-to-Text streaming recognition, Cloud Translation, and Cloud Text-to-Speech. It sends partial/final source transcripts, translated subtitles, then MP3 audio. The speech-language candidates default to English, Malay and Bengali and can be configured with `GOOGLE_STT_LANGUAGES`. Cloud Speech's language identification is limited to the configured candidates; it is not arbitrary-language detection.
 
-1. Install Node 22+ and run `npm install` in this directory.
-2. Copy `.env.example` to `.env` and fill in Deepgram, Google Cloud Translation, Azure Speech credentials and a long random gateway token.
-3. Run `set -a; source .env; set +a; npm start` from this directory.
-4. Serve `apps/web` from localhost with any static HTTP server (for example `python3 -m http.server 3000 --directory apps/web`).
-5. Open `http://localhost:3000` and press **Start live captions** in a browser with SpeechRecognition support. Browser microphone access requires localhost or HTTPS. The gateway development client needs a separate integration after secure hosting is configured.
+## Run the gateway locally
 
-The local gateway token is for development. Public deployment requires server-issued short-lived credentials, TLS, user/device authorization, quotas and origin validation. Do not publish this gateway as configured.
+1. Create a Google Cloud project with billing and enable **Speech-to-Text**, **Cloud Translation**, and **Text-to-Speech**. Grant the gateway service account permission to use those APIs.
+2. Install Node 22+, then run `npm ci` in this directory.
+3. Copy `.env.example` to `.env`, set your project ID, service-account path and a long random local token. Never commit the `.env` file or service-account JSON.
+4. Run `set -a; source .env; set +a; npm start`.
+5. `GET /health` should return `{"status":"ok"}`. This is only a process health check, not a provider test.
 
-## Implemented protocol
-
-Client JSON: `session.start` (`sourceLanguage: auto|en|ms|bn`, `targetLanguage: bn|en|ms`), `session.stop`, `session.pause`, `session.resume`, `session.target`, `ping`. Binary frames are little-endian mono 16-bit PCM at 16 kHz. Server JSON: `session.ready`, `transcript.partial`, `transcript.final`, `translation.final`, `tts.started`, `tts.audio` (base64 MP3), `tts.completed`, `error`, `pong`. A 64 KiB WebSocket payload limit and a smaller 32 KiB audio-frame limit apply.
-
-## Verification
-
-Run `npm test`. Provider integration and actual latency require credentials and consented speech recordings. No claim of a completed end-to-end test is made without those prerequisites.
-
-## Current limitations
-
-- Browser capture is a functional test client; React Native and dedicated Android/iOS PCM modules are not yet implemented. The Android wrapper uses WebView microphone capture.
-- Speech synthesis uses one Azure REST request per phrase, not streamed synthesis; it may miss the 1–2 second audio target.
-- Browser playback is queued, but microphone echo during speaker playback is mitigated only by browser echo cancellation. Headphones are recommended.
-- The development token is static. There is no Laravel backend, admin dashboard, database, billing, offline model, or session recovery yet.
-- Auto language detection uses Deepgram multilingual recognition and Google translation's detected source language on final phrases. Provider language availability and voice quality require device testing. Azure voices are now chosen from its live voice list; an unsupported target returns an explicit error.
-- Partial transcript updates are not yet translated. Segment revisions and exact subtitle timing need further work.
-
-See [architecture](docs/architecture.md) and [roadmap](docs/roadmap.md).
+The old direct gateway test client is retained as `apps/web/gateway-client.js`; it is not enabled on the public site. A public service needs a hosted `wss://` gateway, short-lived credentials, quotas and origin checks before the client can use it. The current shared token is for controlled local development only.
 
 ## Android debug APK
 
-The Android project is a Capacitor wrapper around the current live captions client. It is not the planned React Native implementation. GitHub Actions builds a **debug APK** on pushes to `main`; download the `kontho-debug-apk` artifact from the workflow run. It is for testing, not Play Store release. The APK requires a reachable secure Kontho gateway and provider credentials; `localhost` on a phone does not point to a development computer.
+GitHub Actions builds an Android debug APK under the `kontho-debug-apk` artifact. It packages the current browser-captions client in Capacitor. It is not the planned React Native implementation or a release build. Physical-device microphone and audio routing tests are still required.
+
+## Verify
+
+Run `npm test`. Unit tests cover protocol validation, language candidate limits and voice selection. No end-to-end Google Cloud or device tests have been run without configured credentials.
+
+See [architecture](docs/architecture.md), [deployment](docs/deployment.md), and [roadmap](docs/roadmap.md).

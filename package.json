@@ -12,7 +12,10 @@
   },
   "dependencies": {
     "@capacitor/android": "^8.7.2",
-    "@capacitor/core": "^8.7.2"
+    "@capacitor/core": "^8.7.2",
+    "@google-cloud/speech": "^8.3.1",
+    "@google-cloud/text-to-speech": "^7.3.1",
+    "@google-cloud/translate": "^10.4.2"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.7.2"

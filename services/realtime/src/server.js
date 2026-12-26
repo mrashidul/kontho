@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { WebSocket, WebSocketServer } from 'ws';
 import { language, parseMessage } from './protocol.js';
-import { translate, synthesize } from './providers.js';
+import { startRecognition, translate, synthesize } from './google.js';
 
 const port = Number(process.env.PORT || 8080);
 const server = createServer((req, res) => {
@@ -25,56 +25,65 @@ server.on('upgrade', (req, socket, head) => {
 });
 wss.on('connection', socket => {
   const sessionId = randomUUID();
-  let provider, active = false, paused = false, target = 'bn', source = 'multi', generation = 0, segment = 0, pending = Promise.resolve(), lastAudio = Date.now();
-  const closeProvider = () => { if (provider) { provider.close(); provider = undefined; } };
-  const openProvider = () => {
-    if (!process.env.DEEPGRAM_API_KEY) { safeError(socket, 'CONFIG', 'Speech provider is not configured'); return; }
-    const params = new URLSearchParams({model:'nova-3', language:source, encoding:'linear16', sample_rate:'16000', channels:'1', interim_results:'true', punctuate:'true', smart_format:'true'});
-    provider = new WebSocket(`wss://api.deepgram.com/v1/listen?${params}`, {headers:{Authorization:`Token ${process.env.DEEPGRAM_API_KEY}`}});
-    provider.on('open', () => send(socket, {type:'session.ready', sessionId}));
-    provider.on('error', () => safeError(socket, 'STT_CONNECTION', 'Speech connection failed'));
-    provider.on('close', () => { if (active && !paused) safeError(socket, 'STT_CLOSED', 'Speech connection closed; restart listening'); });
-    provider.on('message', raw => {
-      let result; try { result = JSON.parse(raw.toString()); } catch { return; }
-      if (result.type !== 'Results') return;
-      const alternative = result.channel?.alternatives?.[0];
-      const original = alternative?.transcript?.trim();
-      if (!original || !active || paused) return;
-      const detected = result.channel?.detected_language || result.channel?.alternatives?.[0]?.words?.[0]?.language || (source === 'multi' ? null : source);
-      const id = `${sessionId}:${result.start ?? segment}`;
-      const base = {sessionId, segmentId:id, text:original, language:detected, start:result.start, duration:result.duration};
-      send(socket, {type: result.is_final ? 'transcript.final' : 'transcript.partial', ...base});
-      if (!result.is_final) return;
-      segment++; const currentGeneration = generation;
-      pending = pending.then(async () => {
+  let provider, active = false, paused = false, target = 'bn', source = 'auto';
+  let generation = 0, segment = 0, revision = 0, pending = Promise.resolve(), lastAudio = Date.now(), rotation;
+  const closeProvider = () => { clearTimeout(rotation); const old = provider; provider = undefined; old?.close(); };
+  const onTranscript = result => {
+    if (!active || paused) return;
+    const id = `${sessionId}:${segment}`;
+    const base = {sessionId, segmentId:id, revision:++revision, text:result.text, language:result.language, timestamp:Date.now()};
+    send(socket, {type: result.isFinal ? 'transcript.final' : 'transcript.partial', ...base});
+    if (!result.isFinal) return;
+    segment++; revision = 0;
+    const currentGeneration = generation;
+    pending = pending.then(async () => {
+      if (currentGeneration !== generation) return;
+      try {
+        const translated = await translate(result.text, target, result.language);
         if (currentGeneration !== generation) return;
-        try {
-          const translation = await translate(original, target, detected || undefined);
-          if (currentGeneration !== generation) return;
-          send(socket, {type:'translation.final', sessionId, segmentId:id, text:translation.text, language:target, sourceLanguage:translation.language});
-          if (process.env.AZURE_SPEECH_KEY && process.env.AZURE_SPEECH_REGION) {
-            send(socket, {type:'tts.started', sessionId, segmentId:id});
-            const audio = await synthesize(translation.text, target);
-            if (currentGeneration !== generation) return;
-            send(socket, {type:'tts.audio', sessionId, segmentId:id, mimeType:'audio/mpeg', data:audio.toString('base64')});
-            send(socket, {type:'tts.completed', sessionId, segmentId:id});
-          }
-        } catch (error) { safeError(socket, 'PROVIDER', error.message); }
-      });
+        send(socket, {type:'translation.final', sessionId, segmentId:id, text:translated.text, language:target, sourceLanguage:translated.language});
+        send(socket, {type:'tts.started', sessionId, segmentId:id});
+        const audio = await synthesize(translated.text, target);
+        if (currentGeneration !== generation) return;
+        send(socket, {type:'tts.audio', sessionId, segmentId:id, mimeType:'audio/mpeg', data:audio.toString('base64')});
+        send(socket, {type:'tts.completed', sessionId, segmentId:id});
+      } catch (error) { safeError(socket, 'PROVIDER', error.message); }
     });
+  };
+  const openProvider = () => {
+    try {
+      let instance;
+      instance = startRecognition(source, onTranscript, error => {
+        if (provider !== instance) return;
+        active = false; closeProvider(); safeError(socket, 'STT_CONNECTION', error.message);
+      }, () => {
+        if (provider !== instance || !active || paused) return;
+        provider = undefined; send(socket, {type:'session.reconnecting', sessionId});
+        setTimeout(() => { if (active && !paused) openProvider(); }, 250);
+      });
+      provider = instance;
+      send(socket, {type:'session.ready', sessionId});
+      rotation = setTimeout(() => {
+        if (!active || paused) return;
+        send(socket, {type:'session.reconnecting', sessionId});
+        closeProvider(); openProvider();
+      }, 270000);
+    } catch (error) { active = false; safeError(socket, 'CONFIG', error.message); }
   };
   socket.on('message', (raw, binary) => {
     if (binary) {
-      if (!active || paused || !provider || provider.readyState !== WebSocket.OPEN) return;
+      if (!active || paused || !provider) return;
       if (raw.length > 32000) { safeError(socket, 'AUDIO_SIZE', 'Audio frame too large'); return; }
-      provider.send(raw); lastAudio = Date.now(); return;
+      try { provider.write(raw); lastAudio = Date.now(); }
+      catch (error) { safeError(socket, 'AUDIO', error.message); }
+      return;
     }
     let event; try { event = parseMessage(raw); } catch (error) { safeError(socket, 'PROTOCOL', error.message); return; }
     try {
       if (event.type === 'session.start') {
         if (active) throw new Error('Session already active');
         target = language(event.targetLanguage || 'bn');
-        source = event.sourceLanguage === 'auto' || !event.sourceLanguage ? 'multi' : language(event.sourceLanguage);
+        source = event.sourceLanguage === 'auto' || !event.sourceLanguage ? 'auto' : language(event.sourceLanguage);
         active = true; paused = false; generation++; openProvider();
       } else if (event.type === 'session.stop') {
         active = false; generation++; closeProvider(); send(socket, {type:'session.stopped', sessionId});
