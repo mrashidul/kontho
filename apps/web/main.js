@@ -41,7 +41,7 @@ $('start').addEventListener('click', () => {
   };
   recognition.onerror = event => {
     $('error').textContent = `Speech recognition: ${event.error}`;
-    if (event.error === 'not-allowed' || event.error === 'service-not-allowed') stop();
+    if (['not-allowed', 'service-not-allowed', 'network', 'audio-capture'].includes(event.error)) stop();
   };
   recognition.onend = () => {
     if (!listening) return;
