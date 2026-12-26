@@ -10,3 +10,4 @@ android/captures/
 *.apk
 
 site-live/
+artifacts/
