@@ -1,0 +1,20 @@
+{
+  "name": "kontho",
+  "private": true,
+  "workspaces": [
+    "services/realtime"
+  ],
+  "scripts": {
+    "start": "npm --workspace services/realtime start",
+    "test": "npm --workspace services/realtime test",
+    "build:web": "node scripts/build-web.mjs",
+    "android:sync": "npm run build:web && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/core": "^8.7.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.2"
+  }
+}
