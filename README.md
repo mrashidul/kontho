@@ -4,7 +4,7 @@ Every Voice. Every Language. · প্রতিটি কণ্ঠ, প্রত
 
 ## Current status
 
-The public [Kontho Live](https://kontho-live.chiccheetah512.chatgpt.site) site offers browser live captions where that browser's speech service works. **Translated subtitles and translated audio are not live yet.** The Google Cloud gateway is implemented in this repository but needs a Google Cloud project, enabled APIs, credentials, and a hosted server. No credentials are bundled into the web app or APK.
+The public [Kontho Live](https://kontho-live.chiccheetah512.chatgpt.site) site offers browser live captions where that browser's speech service works. **The web site does not yet translate.** The Android debug app now has a no-account interpreter implementation using device speech recognition, on-device ML Kit translation, and system speech output; a physical-device test is still required. The Google Cloud gateway is implemented in this repository but needs a Google Cloud project, enabled APIs, credentials, and a hosted server. No credentials are bundled into the web app or APK.
 
 The gateway uses Google Cloud Speech-to-Text streaming recognition, Cloud Translation, and Cloud Text-to-Speech. It sends partial/final source transcripts, translated subtitles, then MP3 audio. The speech-language candidates default to English, Malay and Bengali and can be configured with `GOOGLE_STT_LANGUAGES`. Cloud Speech's language identification is limited to the configured candidates; it is not arbitrary-language detection.
 
@@ -20,7 +20,7 @@ The old direct gateway test client is retained as `apps/web/gateway-client.js`; 
 
 ## Android debug APK
 
-GitHub Actions builds an Android debug APK under the `kontho-debug-apk` artifact. It packages the current browser-captions client in Capacitor. It is not the planned React Native implementation or a release build. Physical-device microphone and audio routing tests are still required.
+GitHub Actions builds an Android debug APK under the `kontho-debug-apk` artifact. It packages a native Android interpreter through a Capacitor plugin. It is not the planned React Native implementation or a release build. See [device setup and limits](docs/android-device.md). Physical-device microphone and audio routing tests are still required.
 
 ## Verify
 
