@@ -4,7 +4,7 @@ Every Voice. Every Language. · প্রতিটি কণ্ঠ, প্রত
 
 ## Current implementation
 
-This repository currently contains a **credential-dependent vertical slice**, not a production-ready mobile product. A browser client captures real microphone audio, downsamples to 16 kHz PCM, and streams it to the Node WebSocket gateway. The gateway sends audio to Deepgram streaming recognition, forwards partial/final transcripts, translates final phrases with Google Cloud Translation, and synthesizes Bengali, English or Malay audio with Azure Speech. Subtitles arrive before audio synthesis finishes. No hardcoded translation is used.
+This repository currently contains a **credential-dependent vertical slice**, not a production-ready mobile product. The public browser client currently provides real live captions through supported browsers. The earlier direct gateway client remains in `apps/web/gateway-client.js` for development, but it is not enabled on the hosted site because no secure gateway has been deployed. That client captures microphone audio, downsamples to 16 kHz PCM, and streams it to the Node WebSocket gateway. The gateway sends audio to Deepgram streaming recognition, forwards partial/final transcripts, translates final phrases with Google Cloud Translation, and synthesizes Bengali, English or Malay audio with Azure Speech. Subtitles arrive before audio synthesis finishes. No hardcoded translation is used.
 
 ## Run locally
 
@@ -12,9 +12,9 @@ This repository currently contains a **credential-dependent vertical slice**, no
 2. Copy `.env.example` to `.env` and fill in Deepgram, Google Cloud Translation, Azure Speech credentials and a long random gateway token.
 3. Run `set -a; source .env; set +a; npm start` from this directory.
 4. Serve `apps/web` from localhost with any static HTTP server (for example `python3 -m http.server 3000 --directory apps/web`).
-5. Open `http://localhost:3000`, enter the gateway token, choose languages and press **Start listening**. Browser microphone access requires localhost or HTTPS.
+5. Open `http://localhost:3000` and press **Start live captions** in a browser with SpeechRecognition support. Browser microphone access requires localhost or HTTPS. The gateway development client needs a separate integration after secure hosting is configured.
 
-The local token is for development. Public deployment requires server-issued short-lived credentials, TLS, user/device authorization, quotas and origin validation. Do not publish this gateway as configured.
+The local gateway token is for development. Public deployment requires server-issued short-lived credentials, TLS, user/device authorization, quotas and origin validation. Do not publish this gateway as configured.
 
 ## Implemented protocol
 
@@ -37,4 +37,4 @@ See [architecture](docs/architecture.md) and [roadmap](docs/roadmap.md).
 
 ## Android debug APK
 
-The Android project is a Capacitor wrapper around the current live microphone client. It is not the planned React Native implementation. GitHub Actions builds a **debug APK** on pushes to `main`; download the `kontho-debug-apk` artifact from the workflow run. It is for testing, not Play Store release. The APK requires a reachable secure Kontho gateway and provider credentials; `localhost` on a phone does not point to a development computer.
+The Android project is a Capacitor wrapper around the current live captions client. It is not the planned React Native implementation. GitHub Actions builds a **debug APK** on pushes to `main`; download the `kontho-debug-apk` artifact from the workflow run. It is for testing, not Play Store release. The APK requires a reachable secure Kontho gateway and provider credentials; `localhost` on a phone does not point to a development computer.
